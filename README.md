@@ -4,6 +4,14 @@
 
 > 纯 Java（无 AndroidX、无第三方 Java 依赖）+ 自编译原生库，构建过程不依赖 Gradle/AGP。
 
+![主界面](docs/screenshots/01-main.png)
+
+| 设备设置 | 设备能力诊断 |
+|---|---|
+| ![设置](docs/screenshots/02-settings.png) | ![诊断](docs/screenshots/03-diagnostics.png) |
+
+> 截图中的设备名、IP 已打码。
+
 ---
 
 ## 功能
@@ -95,6 +103,61 @@ adb install -r tvcast/dist/TVCast-receiver.apk
 2. 手机 / Mac 在投屏列表中选择电视名称即可；
 3. Miracast 需要点一下按钮开启（会创建 P2P 组，手机「无线投屏」可搜索到）；
 4. 设置里可修改设备名、DLNA 端口、浮层与后台行为。
+
+## Miracast 注意事项（重要）
+
+Miracast 和 DLNA / AirPlay 完全不同：它不是普通应用层协议，而是 **Wi-Fi 直连（P2P）+ WFD**。
+这决定了它能用与否很大程度上取决于电视 ROM，而不是本应用。
+
+### 工作原理
+
+```
+手机（Source）                电视（Sink，本应用）
+   │  P2P 发现/协商  ←──────→  Wi-Fi Direct 组（本应用为 GO，通常 192.168.49.1）
+   │  WFD IE 广播     ←──────  hidden API WifiP2pManager.setWfdInfo() + setWfdSupport()
+   │  RTSP（手机主动连 7236）→  本应用 WfdSession 应答 M1–M7
+   │  MPEG-TS over RTP ─────→  TsDemuxer → MediaCodec → 画面/声音
+```
+
+### 不需要 root 的前提
+
+| 条件 | 说明 |
+|---|---|
+| 硬件支持 Wi-Fi Direct | `PackageManager.hasSystemFeature(FEATURE_WIFI_DIRECT)` 为 true |
+| ROM 未移除隐藏 API | `WifiP2pManager.setWfdInfo()` / `WifiP2pManager.setWfdSupport()` 仍可反射调用 |
+| 系统允许创建 P2P 组 | 部分电视把 P2P 独占给系统「无线显示」服务，第三方应用 `createGroup` 会失败 |
+| 未被系统自带投屏占用 | 原生 Miracast 开关打开时会占住 `p2p0`，需要先关掉系统自带投屏 |
+
+本应用在 Sony BRAVIA（MTK MT5895，Android 12，32 位）上实测：**无 root 可以广播 WFD IE
+并完成 Miracast 接收**（`dumpsys` 中可见 `WFD enabled: true, CtrlPort: 7236`）。
+
+### 可能需要 root / 改 ROM 的情况
+
+1. ROM 把 `setWfdInfo` 移除或加了签名权限校验（反射抛 `SecurityException`）；
+2. 系统禁用了 P2P（`createGroup` 恒返回 ERROR），只能用系统自带投屏；
+3. 需要自定义 WFD IE 字段（如 `wfd_uibc_capability`、低延迟档位），必须改系统 WFD 服务；
+4. 需要把本应用注册成系统级 WFD sink（`android.net.wifi.p2p.WFD_*` 广播接收者），需要系统签名。
+
+遇到以上情况时的建议：**优先用电视自带的「无线显示 / 屏幕镜像」功能**；它通常由
+厂商的 WFD 服务实现，兼容性最好。本应用的 Miracast 适合"电视有 Wi-Fi Direct 但系统
+没提供投屏入口"的机型。
+
+### 其他注意点
+
+- **同时只能有一个 Miracast 会话**；P2P 组被占用时新的连接会失败；
+- P2P 通常走 2.4G 独立信道，和 Wi-Fi 抢信道时容易掉帧，建议电视走 5G 或有线；
+- 分辨率档位按 `wfd_video_formats` 协商（本应用广播 1080p60 / 1080p30 / 720p60），
+  实际出图取决于手机的编码能力与电视解码能力；
+- **Miracast 没有认证机制**：开启期间同网段设备都可能连上，不用时请关闭；
+- 华为 / 小米 / 三星的「无线投屏」对 WFD IE 的解析差异较大，未做全机型验证。
+
+## 用 AI 助手安装
+
+如果你希望让 AI 助手（Claude Code / Cursor / Codex CLI 等）帮你安装、授权并验证，
+可以直接复制 [docs/AI-INSTALL.md](docs/AI-INSTALL.md) 里的提示词，把电视 IP 填进去即可。
+
+该提示词覆盖：连接 ADB → 校验 ABI → 安装 → 授权 → 启动 → 看日志确认 `ssdp:alive`
+与 `_airplay._tcp` → 截图回报状态 → 判断 Miracast 是否可行。
 
 ## 已知限制
 
