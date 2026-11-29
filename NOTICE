@@ -3,6 +3,11 @@ TVCast 投屏接收端 — 第三方组件与许可
 本项目整体以 GNU General Public License v3.0 发布（见 LICENSE）。
 下列第三方组件由本项目直接或间接使用，其许可与归属如下。
 
+0) TVCast 自身代码  (GPL-3.0)
+   本仓库的 tvcast/src、tvcast/res、构建脚本与文档均以 GPL-3.0 发布（非 “or later”）。
+   即使移除下列第三方 GPL 组件，这一授权不变；移除仅表示不再包含该依赖，
+   不代表本仓库代码可以改用其它许可证。
+
 1) UxPlay  (GPL-3.0)
    项目：https://github.com/FDH2/UxPlay
    用途：AirPlay / RAOP 协议栈（含 playfair、llhttp）。

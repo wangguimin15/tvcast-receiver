@@ -183,15 +183,30 @@ Miracast 和 DLNA / AirPlay 完全不同：它不是普通应用层协议，而�
 > GPL-3.0 第 10 条禁止在原许可证之上附加进一步限制，因此任何使用者仍可依 GPL-3.0
 > 合法地商业使用本代码，只需履行 GPL 义务：分发时提供完整对应源码、保留版权与许可声明、
 > 衍生作品同样以 GPL-3.0 分发。
-> 如果你需要真正禁止商用的授权，必须移除内嵌的 UxPlay（GPL-3.0）组件，
-> 详见下方「许可证」一节。
+> 即便移除内嵌的 UxPlay（GPL-3.0）组件，本仓库自身的代码**仍然**以 GPL-3.0 发布，
+> GPL 义务不会因此解除。
 
 ## 许可证
 
-本项目以 **GNU General Public License v3.0** 发布（见 [LICENSE](LICENSE)）。
+Copyright (C) 2026 wangguimin15
 
-原因：AirPlay 接收功能内嵌了 [UxPlay](https://github.com/FDH2/UxPlay)（GPL-3.0）及其 Android 移植
-[uxplay-android](https://github.com/gzhanlei/uxplay-android)，GPL 的传染性要求整体以 GPL-3.0 分发。
-如果你不需要 AirPlay，可以移除 `com.codelphi.airplay` 包与对应 native 库，其余代码可自行选择许可证。
+本项目**全部自有代码**（	vcast/src、	vcast/res、构建脚本、文档）均以
+**GNU General Public License v3.0** 发布，见 [LICENSE](LICENSE)。
+
+这里采用的是 **GPL-3.0（而非 “or later”）**：你可以依 GPL-3.0 使用、修改、分发，
+但不能改用 GPL-2.0，也不能换成更宽松的许可证。
+
+需要说明两点：
+
+1. AirPlay 接收功能内嵌了 [UxPlay](https://github.com/FDH2/UxPlay)（GPL-3.0）及其 Android 移植
+   [uxplay-android](https://github.com/gzhanlei/uxplay-android)，这是本项目选择 GPL-3.0 的起因；
+2. **即使移除这些第三方 GPL 组件**（删除 com.codelphi.airplay 与 libairplay-jni.so），
+   本仓库自身的代码**仍然**以 GPL-3.0 发布，不会因此变成 MIT / Apache / 非商业许可。
+   移除它们只是去掉了第三方依赖，不改变本仓库的授权。
+
+GPL-3.0 允许商业使用；商业使用需履行 GPL 义务：分发时提供完整对应源码、保留版权与许可声明、
+衍生作品同样以 GPL-3.0 分发。
+
+如果你需要「禁止商用」或其它非 GPL 的授权，本仓库无法提供——那需要完全重写、不沿用本仓库的任何代码。
 
 第三方组件与各自许可见 [NOTICE](NOTICE)。
