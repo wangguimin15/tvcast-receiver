@@ -1,8 +1,13 @@
 # TVCast 投屏接收端（Android TV）
 
 **中文名：电视投屏接收端** ｜ 中文关键词：投屏 / 无线投屏 / 屏幕镜像 / 安卓电视 / 电视盒子 / DLNA / AirPlay / Miracast
+**中文标签**：投屏 无线投屏 屏幕镜像 手机投屏 安卓电视 电视盒子 无线显示 镜像投屏 大屏投屏
 
-**Topics**：ndroid-tv 	v-box dlna irplay miracast screen-casting screen-mirroring wireless-display dlna-receiver irplay-receiver miracast-receiver exoplayer media3 uxplay ndroid java 	ouping wuxiantouping
+**GitHub Topics**：ndroid-tv 	v-box ndroid dlna dlna-receiver irplay irplay-receiver miracast miracast-receiver screen-casting screen-mirroring wireless-display exoplayer media3 uxplay java
+
+> GitHub 的 Topics 只允许小写 ASCII，中文标签写不进去，所以中文关键词放在这里与仓库描述中（两者都会被 GitHub 搜索索引）。
+
+
 
 
 ![License](https://img.shields.io/badge/License-GPL--3.0-blue)
