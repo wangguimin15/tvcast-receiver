@@ -1,5 +1,15 @@
 # TVCast 投屏接收端（Android TV）
 
+**中文名：电视投屏接收端** ｜ 中文关键词：投屏 / 无线投屏 / 屏幕镜像 / 安卓电视 / 电视盒子 / DLNA / AirPlay / Miracast
+
+![License](https://img.shields.io/badge/License-GPL--3.0-blue)
+![Platform](https://img.shields.io/badge/Platform-Android%20TV-green)
+![minSdk](https://img.shields.io/badge/minSdk-30-brightgreen)
+![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-orange)
+![Language](https://img.shields.io/badge/Language-Java-red)
+![Release](https://img.shields.io/github/v/release/wangguimin15/tvcast-receiver)
+
+
 把 Android TV / 电视盒子变成一台**投屏接收端**：同一台电视同时接受 **DLNA**、**AirPlay 镜像** 与 **Miracast** 三种投屏，手机、平板、Mac 都能直接投过来。
 
 > 纯 Java（无 AndroidX、无第三方 Java 依赖）+ 自编译原生库，构建过程不依赖 Gradle/AGP。
