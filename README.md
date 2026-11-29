@@ -31,6 +31,11 @@
 - **设备能力诊断**：一键生成 CPU / ABI / 内存 / 解码器 / Wi-Fi Direct / 端口占用报告；
 - **完全退出**：右下角入口，二次确认后停止全部服务并结束进程。
 
+## 下载
+
+- 预构建 APK（**调试签名**，仅供侧载测试）：[Releases](https://github.com/wangguimin15/tvcast-receiver/releases/latest)
+- 自行构建（可换成你自己的签名）：见下方「构建」
+
 ## 环境要求
 
 - 电视 / 盒子：**Android 11（API 30）及以上**，`armeabi-v7a`（多数 MTK 电视芯片；arm64 设备可运行 v7a）；
