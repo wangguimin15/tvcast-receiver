@@ -2,6 +2,9 @@
 
 **中文名：电视投屏接收端** ｜ 中文关键词：投屏 / 无线投屏 / 屏幕镜像 / 安卓电视 / 电视盒子 / DLNA / AirPlay / Miracast
 
+**Topics**：ndroid-tv 	v-box dlna irplay miracast screen-casting screen-mirroring wireless-display dlna-receiver irplay-receiver miracast-receiver exoplayer media3 uxplay ndroid java 	ouping wuxiantouping
+
+
 ![License](https://img.shields.io/badge/License-GPL--3.0-blue)
 ![Platform](https://img.shields.io/badge/Platform-Android%20TV-green)
 ![minSdk](https://img.shields.io/badge/minSdk-30-brightgreen)
