@@ -1,0 +1,96 @@
+--- a/app/src/main/cpp/airplay_jni.c
++++ b/app/src/main/cpp/airplay_jni.c
+@@ -422,6 +422,29 @@
+ }
+ 
+ JNIEXPORT void JNICALL
++Java_com_codelphi_airplay_NativeBridge_nativeSetRejectWindow(JNIEnv *env, jclass cls, jint seconds) {
++    (void) env; (void) cls;
++    pthread_mutex_lock(&lifecycle_mutex);
++    raop_t *r = raop;
++    pthread_mutex_unlock(&lifecycle_mutex);
++    if (r) {
++        raop_set_reject_window(r, (int) seconds);
++    }
++}
++
++JNIEXPORT void JNICALL
++Java_com_codelphi_airplay_NativeBridge_nativeStopSession(JNIEnv *env, jclass cls) {
++    (void) env; (void) cls;
++    pthread_mutex_lock(&lifecycle_mutex);
++    raop_t *r = raop;
++    pthread_mutex_unlock(&lifecycle_mutex);
++    if (r) {
++        LOGI("nativeStopSession: tear down current session only");
++        raop_stop_session(r);
++    }
++}
++
++JNIEXPORT void JNICALL
+ Java_com_codelphi_airplay_NativeBridge_nativeDisconnectSurface(JNIEnv *env, jclass cls) {
+     (void) env; (void) cls;
+ }
+
+--- a/uxplay/lib/raop.c
++++ b/uxplay/lib/raop.c
+@@ -125,9 +125,25 @@
+ #include "raop_handlers.h"
+ #include "http_handlers.h"
+ 
++static time_t reject_new_connections_until = 0;
++
++void
++raop_set_reject_window(raop_t *raop, int seconds) {
++    reject_new_connections_until = time(NULL) + (seconds > 0 ? seconds : 0);
++    if (raop && raop->logger) {
++        logger_log(raop->logger, LOGGER_INFO, "reject window set: %d s", seconds);
++    }
++}
++
+ static void *
+ conn_init(void *opaque, unsigned char *local, int locallen, unsigned char *remote, int remotelen, unsigned int zone_id) {
+-    raop_t *raop = opaque;
++    raop_t *raop = (raop_t *) opaque;
++    if (time(NULL) < reject_new_connections_until) {
++        /* 用户在冷却窗口内刚主动断开：直接拒绝，让发送端看到"设备暂不可用"，
++           而不是"连上后立刻被拆" */
++        logger_log(raop->logger, LOGGER_INFO, "reject new connection (cooldown window)");
++        return NULL;
++    }
+     raop_conn_t *conn = NULL;
+     char ip_address[40] = { '\0' };
+     assert(raop);
+@@ -844,6 +860,17 @@
+ }
+ 
+ void
++raop_stop_session(raop_t *raop) {
++    if (!raop || !raop->httpd) {
++        return;
++    }
++    /* 关闭当前 RAOP 会话连接；conn_destroy 回调会清理 mirror RTP，
++       httpd 继续监听，_raop/_airplay 广播不受影响。 */
++    logger_log(raop->logger, LOGGER_INFO, "stop_session: closing active RAOP connections");
++    httpd_remove_connections_by_type(raop->httpd, CONNECTION_TYPE_RAOP);
++}
++
++void
+ raop_stop_httpd(raop_t *raop) {
+     assert(raop);
+     httpd_stop(raop->httpd);
+
+--- a/uxplay/lib/raop.h
++++ b/uxplay/lib/raop.h
+@@ -136,6 +136,12 @@
+ RAOP_API int raop_start_httpd(raop_t *raop, unsigned short *port);
+ RAOP_API int raop_is_running(raop_t *raop);
+ RAOP_API void raop_stop_httpd(raop_t *raop);
++
++/* 只结束当前投屏会话（关闭 RAOP/mirror 连接），保留 httpd 与 mDNS 广播 */
++RAOP_API void raop_stop_session(raop_t *raop);
++
++/* 冷却窗口内直接拒绝新的 RTSP 连接（用于用户主动断开后的自动重连探测） */
++RAOP_API void raop_set_reject_window(raop_t *raop, int seconds);
+ RAOP_API void raop_set_dnssd(raop_t *raop, dnssd_t *dnssd);
+ RAOP_API void raop_destroy(raop_t *raop);
+ RAOP_API void raop_remove_known_connections(raop_t * raop);

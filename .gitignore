@@ -1,0 +1,21 @@
+# Build rules: generated locally, never committed.
+build/
+dist/
+keystore/
+tools/
+
+# Logs and scratch files
+*.log
+*.tmp
+.tmp*/
+__pycache__/
+
+# Editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local SDK / toolchain downloads
+*.zip
+*.jar

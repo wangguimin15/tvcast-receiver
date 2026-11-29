@@ -1,0 +1,46 @@
+TVCast 投屏接收端 — 第三方组件与许可
+
+本项目整体以 GNU General Public License v3.0 发布（见 LICENSE）。
+下列第三方组件由本项目直接或间接使用，其许可与归属如下。
+
+1) UxPlay  (GPL-3.0)
+   项目：https://github.com/FDH2/UxPlay
+   用途：AirPlay / RAOP 协议栈（含 playfair、llhttp）。
+   说明：GPL-3.0 要求以相同许可分发，本项目因此整体采用 GPL-3.0。
+
+2) uxplay-android  (GPL-3.0)
+   项目：https://github.com/gzhanlei/uxplay-android
+   用途：UxPlay 的 Android 移植（JNI 桥、MediaCodec 渲染、NsdManager 广播）。
+   修改：见 patches/0001-tvcast-uxplay-modifications.patch
+         - 新增 raop_stop_session()：只关闭当前会话，保留 httpd 与 mDNS 广播
+         - 新增 raop_set_reject_window()：冷却期内拒绝新的 RTSP 连接
+         - 对应 JNI 导出 nativeStopSession / nativeSetRejectWindow
+
+3) libplist  (LGPL-2.1)
+   项目：https://github.com/libimobiledevice/libplist
+   用途：解析 Apple 二进制 plist（AirPlay 握手）。
+
+4) OpenSSL 3.3.2  (Apache-2.0)
+   项目：https://www.openssl.org/
+   用途：AirPlay 会话加密；以静态库链接进 libairplay-jni.so。
+   说明：Apache-2.0 与本项目 GPL-3.0 兼容。
+
+5) ijkplayer  (LGPL-2.1)
+   项目：https://github.com/bilibili/ijkplayer
+   用途：FLV / HEVC 等容器的本地播放（可选，未打包则相关功能不可用）。
+   说明：以独立 .so 动态链接，遵循 LGPL-2.1。
+
+6) FFmpeg  (LGPL-2.1-or-later，随 ijkplayer 分发)
+   项目：https://ffmpeg.org/
+   说明：作为 ijkplayer 的依赖提供，未修改；如需源码请见上游发行版。
+
+7) AndroidX Media3 / ExoPlayer  (Apache-2.0)
+   项目：https://github.com/androidx/media
+   用途：HLS / MP4 播放内核（以 jar 形式参与编译与打包）。
+
+8) Android SDK 工具链（build-tools / platform）
+   许可：Android SDK License；仅在构建期使用，不随 APK 分发。
+
+---
+本项目不包含任何真实设备凭证：签名密钥（tvcast/keystore/）与构建工具链（tools/）
+均被 .gitignore 排除，需使用者自行生成或下载。
