@@ -1065,9 +1065,58 @@ public class MainActivity extends Activity
     public void onVideoSize(int width, int height) {
         videoWidth = width;
         videoHeight = height;
+        applyVideoAspect(width, height);
         if (overlayRes.getVisibility() == View.VISIBLE && prefs.showOverlay()) {
             updateOverlayRes();
         }
+    }
+
+    /** 按视频真实宽高做等比缩放，避免竖屏视频被拉满全屏 */
+    private void applyVideoAspect(int vw, int vh) {
+        if (vw <= 0 || vh <= 0 || surfaceView == null || surfaceViewIjk == null) {
+            return;
+        }
+        android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+        int sw = dm.widthPixels;
+        int sh = dm.heightPixels;
+        if (sw <= 0 || sh <= 0) {
+            return;
+        }
+        double videoAr = (double) vw / vh;
+        double screenAr = (double) sw / sh;
+        int w;
+        int h;
+        if (videoAr > screenAr) {
+            w = sw;
+            h = (int) Math.round(sw / videoAr);
+        } else {
+            h = sh;
+            w = (int) Math.round(sh * videoAr);
+        }
+        boolean flv = core.player().isFlvPlayback();
+        SurfaceView target = flv ? surfaceViewIjk : surfaceView;
+        SurfaceView other = flv ? surfaceView : surfaceViewIjk;
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
+        lp.gravity = android.view.Gravity.CENTER;
+        target.setLayoutParams(lp);
+
+        FrameLayout.LayoutParams full = new FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT);
+        other.setLayoutParams(full);
+    }
+
+    /** 退出播放时恢复满屏布局，避免下次进入仍是上次的比例 */
+    private void resetVideoAspect() {
+        if (surfaceView == null || surfaceViewIjk == null) {
+            return;
+        }
+        FrameLayout.LayoutParams full = new FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT);
+        surfaceView.setLayoutParams(full);
+        surfaceViewIjk.setLayoutParams(full);
     }
 
     private void hideController() {
@@ -1245,6 +1294,7 @@ public class MainActivity extends Activity
         playerLayer.setVisibility(show ? View.VISIBLE : View.GONE);
         if (!show) {
             hideController();
+            resetVideoAspect();
         }
     }
 

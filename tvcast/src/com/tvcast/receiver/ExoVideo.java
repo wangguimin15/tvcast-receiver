@@ -58,6 +58,8 @@ final class ExoVideo {
     private final Callback cb;
     private ExoPlayer player;
     private IjkMediaPlayer ijk;
+    /** ijkplayer: MEDIA_INFO_VIDEO_ROTATION_CHANGED(10001) 上报的旋转角 */
+    private int ijkRotation;
     private volatile int flvDurationMs;
     private volatile float streamFps;
     private volatile float measuredFps;
@@ -114,9 +116,24 @@ final class ExoVideo {
 
             @Override
             public void onVideoSizeChanged(VideoSize size) {
-                if (size.width > 0 && size.height > 0) {
-                    cb.onVideoSize(size.width, size.height);
+                if (size.width <= 0 || size.height <= 0) {
+                    return;
                 }
+                /* 竖屏视频通常是横向编码 + rotation=90/270，直接用 width/height
+                   会被当成横屏内容，结果是比例错误。这里换算成显示尺寸。 */
+                int w = size.width;
+                int h = size.height;
+                int rot = size.unappliedRotationDegrees;
+                if (rot == 90 || rot == 270) {
+                    int t = w;
+                    w = h;
+                    h = t;
+                }
+                float par = size.pixelWidthHeightRatio;
+                if (par > 0f && Math.abs(par - 1f) > 0.01f) {
+                    h = Math.round(h / par);
+                }
+                cb.onVideoSize(w, h);
             }
 
             @Override
@@ -250,7 +267,17 @@ final class ExoVideo {
         p.setOnVideoSizeChangedListener(new IMediaPlayer.OnVideoSizeChangedListener() {
             @Override
             public void onVideoSizeChanged(IMediaPlayer mp, int width, int height, int sarNum, int sarDen) {
-                cb.onVideoSize(width, height);
+                int w = width;
+                int h = height;
+                if (ijkRotation == 90 || ijkRotation == 270) {
+                    int t = w;
+                    w = h;
+                    h = t;
+                }
+                if (sarNum > 0 && sarDen > 0 && sarNum != sarDen) {
+                    h = (int) Math.round(h * (double) sarDen / sarNum);
+                }
+                cb.onVideoSize(w, h);
             }
         });
         p.setOnInfoListener(new IMediaPlayer.OnInfoListener() {
@@ -258,6 +285,9 @@ final class ExoVideo {
             public boolean onInfo(IMediaPlayer mp, int what, int extra) {
                 if (what == IMediaPlayer.MEDIA_INFO_BUFFERING_START) {
                     cb.onBuffering();
+                } else if (what == 10001) {         /* MEDIA_INFO_VIDEO_ROTATION_CHANGED */
+                    ijkRotation = extra;
+                    AppLog.i("ExoVideo", "ijk rotation=" + extra);
                 }
                 return true;
             }

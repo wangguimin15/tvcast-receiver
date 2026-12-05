@@ -2,6 +2,7 @@
 build/
 dist/
 keystore/
+res-local/
 tools/
 
 # Logs and scratch files

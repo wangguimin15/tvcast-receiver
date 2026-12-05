@@ -23,4 +23,5 @@
     <string name="airplay_start_failed">启动失败</string>
     <string name="airplay_waiting">等待连接…</string>
     <string name="airplay_press_back">再按一次返回退出</string>
+    <string name="footer_credit">TVCast · Open Source</string>
 </resources>

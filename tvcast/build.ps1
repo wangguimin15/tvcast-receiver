@@ -1,18 +1,9 @@
-# Manual APK build: aapt2 + javac + d8 + zipalign + apksigner (no Gradle/AGP).
-#
-# Layout expected (see README):
-#   <repo>/tvcast/            <- this script lives here
-#   <repo>/tools/             <- JDK 17, Android SDK, media3 jars, ijkplayer, airplay .so
-#
-# Optional: set TVCAST_TOOLS to point at a different tools directory.
-#
+# Manual APK build (no Gradle / AGP, only aapt2 + javac + d8 + apksigner).
 # Usage:  powershell -ExecutionPolicy Bypass -File build.ps1
-
 $ErrorActionPreference = 'Continue'
 
-$root  = Split-Path -Parent $MyInvocation.MyCommand.Definition
-$repo  = Split-Path -Parent $root
-$tools = if ($env:TVCAST_TOOLS) { $env:TVCAST_TOOLS } else { Join-Path $repo 'tools' }
+$root = Split-Path -Parent $MyInvocation.MyCommand.Definition
+$tools = Join-Path (Split-Path -Parent $root) 'tools'
 $jdk   = Join-Path $tools 'jdk17'
 $sdk   = Join-Path $tools 'android-sdk'
 $bt    = Join-Path $sdk 'build-tools\34.0.0'
@@ -32,7 +23,7 @@ $required = @(
     (Join-Path $jdk 'bin\javac.exe')
 )
 foreach ($p in $required) {
-    if (-not (Test-Path $p)) { throw "missing build tool: $p (set TVCAST_TOOLS)" }
+    if (-not (Test-Path $p)) { throw "missing build tool: $p" }
 }
 
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
@@ -46,6 +37,22 @@ Step 'aapt2 compile'
 & (Join-Path $bt 'aapt2.exe') compile --dir (Join-Path $root 'res') -o (Join-Path $out 'res.zip')
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
 
+# personal build: copy resources, then swap the footer credit before compiling
+$resZips = @((Join-Path $out 'res.zip'))
+if ($env:TVCAST_PERSONAL -eq '1') {
+    Step 'aapt2 compile (personal)'
+    $resPersonal = Join-Path $out 'res-personal'
+    Copy-Item (Join-Path $root 'res') $resPersonal -Recurse -Force
+    $strings = Join-Path $resPersonal 'values\strings.xml'
+    $text = Get-Content $strings -Raw -Encoding UTF8
+    $text = [regex]::Replace($text, '<string name="footer_credit">.*?</string>', '<string name="footer_credit">Designed by WGM</string>')
+    [System.IO.File]::WriteAllText($strings, $text, (New-Object System.Text.UTF8Encoding($false)))
+    & (Join-Path $bt 'aapt2.exe') compile --dir $resPersonal -o (Join-Path $out 'res-personal.zip')
+    if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile (personal) failed' }
+    $resZips = @((Join-Path $out 'res-personal.zip'))
+    Write-Host "  + footer: Designed by WGM" -ForegroundColor Yellow
+}
+
 Step 'aapt2 link'
 & (Join-Path $bt 'aapt2.exe') link -o (Join-Path $out 'base.apk') `
     -I $jar `
@@ -54,7 +61,7 @@ Step 'aapt2 link'
     --min-sdk-version 30 --target-sdk-version 34 `
     --version-code 1 --version-name 1.0 `
     --auto-add-overlay `
-    (Join-Path $out 'res.zip')
+    $resZips
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 
 # 2) java sources
@@ -62,15 +69,16 @@ Step 'javac'
 $sources = @()
 $sources += (Get-ChildItem (Join-Path $root 'src') -Recurse -Filter *.java | ForEach-Object { $_.FullName })
 $sources += (Get-ChildItem (Join-Path $out 'gen') -Recurse -Filter *.java | ForEach-Object { $_.FullName })
-
 $libJars = @()
 $media3Dir = Join-Path $tools 'media3'
 if (Test-Path $media3Dir) {
     $libJars += (Get-ChildItem $media3Dir -Filter '*.jar' | ForEach-Object { $_.FullName })
-}
 $ijkJar = Join-Path $tools 'ijk\ijkplayer-java.jar'
 if (Test-Path $ijkJar) { $libJars += $ijkJar }
 
+        
+
+}
 $classpath = (@($jar) + $libJars) -join ';'
 
 & (Join-Path $jdk 'bin\javac.exe') -encoding UTF-8 -source 11 -target 11 -nowarn -Xlint:-deprecation `
@@ -79,6 +87,7 @@ if ($LASTEXITCODE -ne 0) { throw 'javac failed' }
 
 # 3) dex
 Step 'd8'
+# a uniquely named jar avoids collisions with a stale, locked classes.jar
 $classJar = Join-Path $env:TEMP ('tvcast-classes-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.jar')
 & (Join-Path $jdk 'bin\jar.exe') cf $classJar -C (Join-Path $out 'classes') .
 if ($LASTEXITCODE -ne 0) { throw 'jar failed' }
@@ -91,19 +100,20 @@ $dexInputs = @($classJar) + $libJars
 if ($LASTEXITCODE -ne 0) { throw 'd8 failed' }
 Remove-Item $classJar -Force -ErrorAction SilentlyContinue
 
-# 4) pack dex + native libraries into the resource apk
+# 4) pack dex into the resource apk
 Step 'package'
 Copy-Item (Join-Path $out 'base.apk') (Join-Path $out 'unsigned.apk') -Force
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [System.IO.Compression.ZipFile]::Open((Join-Path $out 'unsigned.apk'), 'Update')
-foreach ($dex in (Get-ChildItem (Join-Path $out 'dex') -Filter '*.dex' | Sort-Object Name)) {
+$dexFiles = Get-ChildItem (Join-Path $out 'dex') -Filter '*.dex' | Sort-Object Name
+foreach ($dex in $dexFiles) {
     $existing = $zip.GetEntry($dex.Name)
     if ($existing) { $existing.Delete() }
     [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
         $zip, $dex.FullName, $dex.Name,
         [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
 }
-
+# ijkplayer native libraries
 $ijkDir = Join-Path $tools 'ijk\jni\armeabi-v7a'
 if (Test-Path $ijkDir) {
     foreach ($so in (Get-ChildItem $ijkDir -Filter '*.so')) {
@@ -115,7 +125,7 @@ if (Test-Path $ijkDir) {
             [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
     }
 }
-
+# embedded AirPlay native library (built from uxplay-android)
 $airplaySo = Join-Path $tools 'airplay\out\libairplay-jni.so'
 if (Test-Path $airplaySo) {
     $entryName = 'lib/armeabi-v7a/libairplay-jni.so'
@@ -136,10 +146,7 @@ Step 'zipalign'
 if ($LASTEXITCODE -ne 0) { throw 'zipalign failed' }
 
 Step 'sign'
-# A local debug key is generated on first build and is intentionally NOT committed.
-$ksDir = Join-Path $root 'keystore'
-New-Item -ItemType Directory -Force -Path $ksDir | Out-Null
-$ks = Join-Path $ksDir 'tvcast-debug.jks'
+$ks = Join-Path $tools 'tvcast-debug.jks'
 if (-not (Test-Path $ks)) {
     & (Join-Path $jdk 'bin\keytool.exe') -genkeypair -v -keystore $ks -alias tvcast `
         -keyalg RSA -keysize 2048 -validity 10000 `
