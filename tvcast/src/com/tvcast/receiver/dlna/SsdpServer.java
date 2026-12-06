@@ -60,8 +60,9 @@ public final class SsdpServer {
             return;
         }
         try {
-            socket = new MulticastSocket(PORT);
+            socket = new MulticastSocket(null);
             socket.setReuseAddress(true);
+            socket.bind(new InetSocketAddress(PORT));
             socket.setTimeToLive(4);
             try {
                 socket.joinGroup(new InetSocketAddress(GROUP, PORT), null);
@@ -160,7 +161,7 @@ public final class SsdpServer {
             mx = Math.max(1, Math.min(3, Integer.parseInt(headers.get("MX"))));
         } catch (Exception ignored) {
         }
-        final int delay = random.nextInt(Math.min(600, mx * 400));
+        final int delay = random.nextInt(Math.min(180, mx * 90));
         AppLog.i(TAG, "设备搜索 " + com.tvcast.receiver.Ua.describe(headers.get("USER-AGENT"))
                 + " · " + from.getHostAddress());
         final ScheduledExecutorService executor = replyExecutor;
@@ -197,12 +198,19 @@ public final class SsdpServer {
             out.add(new String[]{"uuid:" + uuid, "uuid:" + uuid});
             return out;
         }
-        if (DEVICE_TYPE.equalsIgnoreCase(st)) {
+        String norm = st.trim().toLowerCase(Locale.US);
+        if (DEVICE_TYPE.equalsIgnoreCase(st) || norm.contains("device:mediarenderer")) {
             out.add(new String[]{DEVICE_TYPE, "uuid:" + uuid + "::" + DEVICE_TYPE});
             return out;
         }
         for (String s : SERVICES) {
-            if (s.equalsIgnoreCase(st)) {
+            /* tolerate ":1" / ":2" / no version suffix */
+            String base = s.toLowerCase(Locale.US);
+            int colon = base.lastIndexOf(":1");
+            if (colon > 0) {
+                base = base.substring(0, colon);
+            }
+            if (s.equalsIgnoreCase(st) || norm.startsWith(base)) {
                 out.add(new String[]{s, "uuid:" + uuid + "::" + s});
                 return out;
             }
@@ -213,8 +221,14 @@ public final class SsdpServer {
     private void sendResponses(List<String[]> targets, InetAddress to, int port) {
         DatagramSocket sender = null;
         try {
-            sender = new DatagramSocket();
-            sender.setSoTimeout(2000);
+            /* Prefer the socket bound to 1900: some clients (Weibo) drop replies whose source port is not 1900. */
+            DatagramSocket ssdp = socket;
+            if (ssdp != null && !ssdp.isClosed()) {
+                sender = ssdp;
+            } else {
+                sender = new DatagramSocket();
+                sender.setSoTimeout(2000);
+            }
             for (String[] t : targets) {
                 String msg = "HTTP/1.1 200 OK\r\n"
                         + "CACHE-CONTROL: max-age=1800\r\n"
@@ -233,7 +247,7 @@ public final class SsdpServer {
         } catch (Throwable t) {
             AppLog.w(TAG, "send response failed: " + t);
         } finally {
-            if (sender != null) {
+            if (sender != null && sender != socket) {
                 sender.close();
             }
         }
@@ -260,8 +274,9 @@ public final class SsdpServer {
             if (socket != null && !socket.isClosed()) {
                 return;
             }
-            socket = new MulticastSocket(PORT);
+            socket = new MulticastSocket(null);
             socket.setReuseAddress(true);
+            socket.bind(new InetSocketAddress(PORT));
             socket.setTimeToLive(4);
             socket.joinGroup(new InetSocketAddress(GROUP, PORT), null);
             AppLog.i(TAG, "组播 socket 已重建");
@@ -326,7 +341,15 @@ public final class SsdpServer {
     }
 
     private String location() {
-        return "http://" + ip + ":" + httpPort + "/description.xml";
+        String host = ip;
+        try {
+            String now = com.tvcast.receiver.Net.ipString();
+            if (now != null && now.length() > 0 && !"0.0.0.0".equals(now)) {
+                host = now;
+            }
+        } catch (Throwable ignored) {
+        }
+        return "http://" + host + ":" + httpPort + "/description.xml";
     }
 
     private static String rfc1123() {
